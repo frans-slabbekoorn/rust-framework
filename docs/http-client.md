@@ -137,6 +137,8 @@ client::get("https://example.com/search")
 
 Because Rust arrays require uniform element types, use `json!` or a `Serialize` struct when mixing value types, or chain multiple `.query(..)` calls.
 
+Query parameters are percent-encoded as Laravel's HTTP client encodes them, so a space is sent as `%20` and a `+` as `%2B`. A `form` body keeps the `+` for a space that URL-encoded forms use.
+
 Use `form` to send URL-encoded form bodies, `body` to send a raw body with an explicit content type, or `body_file` to stream a file directly from disk without buffering it in memory:
 
 ```rust
