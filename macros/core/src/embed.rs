@@ -28,7 +28,13 @@ fn embed_directory(relative: &str) -> Result<TokenStream, String> {
     Ok(quote! {
         {
             static FILES: &[(&str, &[u8])] = &[#(#entries),*];
-            ::laravel::embed::Embedded::__new(#directory, FILES)
+            // Only a debug build reads the directory, so a release build doesn't carry the path of the machine that
+            // built it, which `--remap-path-prefix` can't reach in a string literal.
+            #[cfg(debug_assertions)]
+            const DIRECTORY: &str = #directory;
+            #[cfg(not(debug_assertions))]
+            const DIRECTORY: &str = "";
+            ::laravel::embed::Embedded::__new(DIRECTORY, FILES)
         }
     })
 }

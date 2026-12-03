@@ -129,6 +129,10 @@ fn request_context(request: &Request) -> String {
 fn application_frame(error: &Error, base_path: &Path) -> Option<(PathBuf, u32, String)> {
     let base = base_path.canonicalize().ok()?;
     // The framework's own crates are in `src` and `crates` when it's a path dependency inside the application...
+    // Only a debug build looks for them, so a release build doesn't carry the path of the machine that built it.
+    #[cfg(not(debug_assertions))]
+    let framework: Vec<PathBuf> = Vec::new();
+    #[cfg(debug_assertions)]
     let framework: Vec<PathBuf> = ["src", "crates"]
         .iter()
         .filter_map(|directory| {

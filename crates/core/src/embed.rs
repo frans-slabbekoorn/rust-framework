@@ -9,9 +9,9 @@ use sha2::{Digest, Sha256};
 /// A directory's files, embedded in the binary with [`embed!`](crate::embed!), as in
 /// `laravel::embed!("resources/views")`.
 ///
-/// When `APP_DEBUG` is on and the original directory still exists, Laravel reads files from that
-/// directory instead, so edits show without a rebuild. Otherwise, as in production, Laravel uses
-/// the embedded files. `embed!` skips files whose names start with a dot, and a new file needs a
+/// In a debug build with `APP_DEBUG` on, while the original directory still exists, Laravel reads
+/// files from that directory instead, so edits show without a rebuild. Otherwise, as in production,
+/// Laravel uses the embedded files. A release build doesn't keep the directory's path at all. `embed!` skips files whose names start with a dot, and a new file needs a
 /// rebuild.
 #[derive(Clone, Copy)]
 pub struct Embedded {
@@ -27,7 +27,8 @@ impl Embedded {
         Self { directory, files }
     }
 
-    /// The directory the files were embedded from, on the machine that built the binary.
+    /// The directory the files were embedded from, on the machine that built the binary, or an empty
+    /// path in a release build.
     pub(crate) fn directory(&self) -> &Path {
         Path::new(self.directory)
     }
@@ -66,7 +67,7 @@ impl EmbeddedInternals for Embedded {
     }
 
     fn on_disk(&self, debug: bool) -> bool {
-        debug && self.directory().is_dir()
+        debug && !self.directory.is_empty() && self.directory().is_dir()
     }
 
     fn read(&self, path: &str, debug: bool) -> Option<Cow<'static, [u8]>> {
@@ -127,6 +128,14 @@ mod tests {
         assert_eq!(files.read("css/app.css", false).as_deref(), Some(&b"embedded"[..]));
 
         std::fs::remove_dir_all(&directory).unwrap();
+        assert_eq!(files.read("css/app.css", true).as_deref(), Some(&b"embedded"[..]));
+    }
+
+    #[test]
+    fn files_without_a_directory_are_always_read_from_the_binary() {
+        let files = embedded("");
+
+        assert!(!files.on_disk(true));
         assert_eq!(files.read("css/app.css", true).as_deref(), Some(&b"embedded"[..]));
     }
 
